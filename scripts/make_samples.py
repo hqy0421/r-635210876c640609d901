@@ -45,7 +45,10 @@ def build(key, title, release, names, owners, *, incomplete=False, alternate=Fal
         modules.append({
             "id": name + "-module",
             "inputs": [evidence],
-            "exports": [{"name": export, "source": evidence}],
+            "exports": [{
+                "name": export,
+                "target": {"kind": "source", **evidence},
+            }],
         })
         chunks.append({
             "id": name,
@@ -67,6 +70,121 @@ def build(key, title, release, names, owners, *, incomplete=False, alternate=Fal
     ]
     save(directory, "manifest.json", document(
         "manifest", build=key, release=release, title=title, chunks=chunks, entries=entries,
+    ))
+    save(directory, "exports.json", document("exports", build=key, modules=modules))
+    save(directory, "sources.json", document("sources", build=key, files=sources))
+
+
+def build_facade():
+    """A build whose entries republish a source through two public renames.
+
+    Two independent entry facades converge on the same terminal source
+    (exhibit/labels.mjs) while keeping their own public names, exercising
+    re-export chain resolution in the workbench precheck.
+    """
+    key = "winter-facade"
+    release = "winter"
+    directory = ROOT / key
+    labels_source = (INPUT / "labels.mjs").read_bytes()
+    labels_rev = digest(labels_source)
+    labels_path = "exhibit/labels.mjs"
+
+    def payload(name):
+        data = (INPUT / (name + ".mjs")).read_bytes()
+        return (f"// ArtifactOrigin exhibit collection: {release}\n".encode() + data)
+
+    # Chunks: the defining labels chunk plus the two independent facades.
+    chunk_specs = [
+        ("labels", "exhibit/labels.mjs", "labels-module"),
+        ("facade-a", "exhibit/facade-a.mjs", "facade-a-module"),
+        ("facade-b", "exhibit/facade-b.mjs", "facade-b-module"),
+    ]
+    chunks = []
+    for chunk_id, file, module_id in chunk_specs:
+        body = payload("labels" if chunk_id == "labels" else chunk_id)
+        (directory / "output" / file).parent.mkdir(parents=True, exist_ok=True)
+        (directory / "output" / file).write_bytes(body)
+        needs = ["labels"] if chunk_id != "labels" else []
+        chunks.append({
+            "id": chunk_id,
+            "file": file,
+            "sha256": digest(body),
+            "bytes": len(body),
+            "modules": [module_id],
+            "needs": needs,
+        })
+
+    modules = [
+        {
+            "id": "labels-module",
+            "inputs": [{"path": labels_path, "rev": labels_rev}],
+            "exports": [{
+                "name": "exhibitNames",
+                "target": {"kind": "source", "path": labels_path, "rev": labels_rev},
+            }],
+        },
+        {
+            "id": "labels-name-module",
+            "inputs": [],
+            "exports": [{
+                "name": "exhibitNameList",
+                "target": {
+                    "kind": "re-export",
+                    "module": "labels-module",
+                    "name": "exhibitNames",
+                },
+            }],
+        },
+        {
+            "id": "facade-a-module",
+            "inputs": [],
+            "exports": [{
+                "name": "pavilionDirectory",
+                "target": {
+                    "kind": "re-export",
+                    "module": "labels-name-module",
+                    "name": "exhibitNameList",
+                },
+            }],
+        },
+        {
+            "id": "facade-b-module",
+            "inputs": [],
+            "exports": [{
+                "name": "hallDirectory",
+                "target": {
+                    "kind": "re-export",
+                    "module": "labels-name-module",
+                    "name": "exhibitNameList",
+                },
+            }],
+        },
+    ]
+    entries = [
+        {
+            "id": "facade-a",
+            "title": "馆名门面入口",
+            "chunk": "facade-a",
+            "module": "facade-a-module",
+            "surface": ["pavilionDirectory"],
+        },
+        {
+            "id": "facade-b",
+            "title": "厅名门面入口",
+            "chunk": "facade-b",
+            "module": "facade-b-module",
+            "surface": ["hallDirectory"],
+        },
+    ]
+    sources = [{
+        "path": labels_path,
+        "rev": labels_rev,
+        "owner": "visitor",
+        "release": release,
+    }]
+    save(directory, "manifest.json", document(
+        "manifest", build=key, release=release,
+        title="冬季展馆门面构建", chunks=chunks, entries=entries,
     ))
     save(directory, "exports.json", document("exports", build=key, modules=modules))
     save(directory, "sources.json", document("sources", build=key, files=sources))
@@ -94,11 +212,13 @@ def main():
         [("kiosk", "welcome", ["labels"]), names[3]],
         {**group, "kiosk": "venue"},
     )
+    build_facade()
     listings = [
         ("winter-main", "主馆地图和导览共用展品名称块。"),
         ("winter-annex", "附馆地图在同一发布中占用同一输出位置。"),
         ("winter-incomplete", "调色模块引用了登记表中缺席的文件修订。"),
         ("spring-kiosk", "春季入口拥有独立发布合同。"),
+        ("winter-facade", "门面模块经两次公开改名再发布同一来源。"),
     ]
     save(ROOT, "catalog.json", document(
         "catalog",

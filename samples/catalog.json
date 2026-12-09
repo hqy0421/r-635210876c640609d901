@@ -20,6 +20,11 @@
       "id": "spring-kiosk",
       "directory": "spring-kiosk",
       "caption": "春季入口拥有独立发布合同。"
+    },
+    {
+      "id": "winter-facade",
+      "directory": "winter-facade",
+      "caption": "门面模块经两次公开改名再发布同一来源。"
     }
   ],
   "releases": [

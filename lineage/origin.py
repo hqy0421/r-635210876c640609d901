@@ -6,21 +6,9 @@ from intake.catalog import Bundle
 from intake.evidence import SourceRef
 from intake.fields import sha256
 from intake.manifest import Chunk
+from lineage.export_chain import ExportChain
+from lineage.findings import Finding
 from lineage.graph import ChunkGraph
-
-
-@dataclass(frozen=True, order=True)
-class Finding:
-    code: str
-    subject: str
-    detail: str
-
-    def record(self):
-        return {
-            "code": self.code,
-            "subject": self.subject,
-            "detail": self.detail,
-        }
 
 
 @dataclass(frozen=True, order=True)
@@ -58,8 +46,9 @@ class Attribution:
 
 
 class OriginReader:
-    def __init__(self, bundle: Bundle):
+    def __init__(self, bundle: Bundle, chain: ExportChain | None = None):
         self.bundle = bundle
+        self.chain = chain if chain is not None else ExportChain(bundle)
 
     def resolve(self, module: str, ref: SourceRef, result: Attribution):
         source = self.bundle.evidence.sources.get(ref.path)
@@ -78,6 +67,41 @@ class OriginReader:
             release=source.release,
         ))
 
+    def resolve_export(self, module: str, name: str, result: Attribution):
+        """Follow a public export through every rename to its defining source."""
+
+        resolution = self.chain.resolve(module, name)
+        for finding in resolution.findings:
+            result.problems.add(finding)
+        terminal = resolution.terminal
+        result.exports.append({
+            "module": module,
+            "name": name,
+            "path": terminal.path if terminal is not None else None,
+            "revision": terminal.revision if terminal is not None else None,
+            "chain": [hop.record() for hop in resolution.chain],
+        })
+        if terminal is None:
+            return
+        # The terminal source is defined by the last module reached before the
+        # source reference; it must be declared among that module's inputs.
+        owner_module = resolution.hops[-1].module if resolution.hops else module
+        owner = self.bundle.evidence.modules.get(owner_module)
+        declared = {ref.path: ref for ref in owner.inputs} if owner is not None else {}
+        declared_ref = declared.get(terminal.path)
+        if declared_ref is None:
+            result.problems.add(Finding(
+                "reexport-source", owner_module, terminal.path,
+            ))
+            return
+        if declared_ref.revision != terminal.revision:
+            result.problems.add(Finding(
+                "export-revision", f"{owner_module}/{terminal.path}",
+                terminal.revision,
+            ))
+            return
+        self.resolve(owner_module, terminal, result)
+
     def inspect(self, chunk: Chunk) -> Attribution:
         result = Attribution(chunk.key)
         payload = self.bundle.payloads.get(chunk.file)
@@ -95,19 +119,17 @@ class OriginReader:
                 result.problems.add(Finding("unknown-module", chunk.key, key))
                 continue
             refs = set(module.inputs)
-            if not refs:
+            if not refs and not any(
+                export.is_reexport for export in module.exports.values()
+            ):
                 result.problems.add(Finding("no-inputs", key, chunk.key))
             for ref in module.inputs:
                 self.resolve(key, ref, result)
             for name, export in sorted(module.exports.items()):
-                if export.source not in refs:
-                    result.problems.add(Finding("unlisted-input", key, name))
-                result.exports.append({
-                    "module": key,
-                    "name": name,
-                    "path": export.source.path,
-                    "revision": export.source.revision,
-                })
+                if isinstance(export.target, SourceRef):
+                    if export.target not in refs:
+                        result.problems.add(Finding("unlisted-input", key, name))
+                self.resolve_export(key, name, result)
         return result
 
 
@@ -156,4 +178,11 @@ def trace_entry(bundle: Bundle, key: str) -> Trace:
         for name in entry.surface:
             if name not in module.exports:
                 problems.add(Finding("missing-export", entry.module, name))
+            else:
+                # Surface names must resolve through the export list to a
+                # defined source, even after several public renames.
+                resolution = reader.chain.resolve(entry.module, name)
+                problems.update(resolution.findings)
+                if resolution.terminal is None:
+                    problems.add(Finding("unresolved-export", entry.module, name))
     return Trace(key, walk.describe(manifest), chunks, problems)

@@ -23,6 +23,34 @@ class SourceRef:
 
 
 @dataclass(frozen=True)
+class ReExportRef:
+    """A public name that is republished from another module's named export."""
+
+    module: str
+    name: str
+
+    @classmethod
+    def read(cls, value, location):
+        row = mapping(value, location)
+        return cls(
+            identifier(row.get("module"), location),
+            symbol(row.get("name"), location),
+        )
+
+
+def read_export_ref(value, location):
+    """Resolve an export target: either a direct source or a re-exported name."""
+
+    row = mapping(value, location)
+    kind = row.get("kind", "source")
+    if kind == "source":
+        return SourceRef.read(row, location)
+    if kind == "re-export":
+        return ReExportRef.read(row, location)
+    raise DocumentError(location, f"unknown export kind {kind!r}")
+
+
+@dataclass(frozen=True)
 class InputFile:
     ref: SourceRef
     owner: str
@@ -41,15 +69,19 @@ class InputFile:
 @dataclass(frozen=True)
 class Export:
     name: str
-    source: SourceRef
+    target: SourceRef | ReExportRef
 
     @classmethod
     def read(cls, value, location):
         row = mapping(value, location)
         return cls(
             name=symbol(row.get("name"), location),
-            source=SourceRef.read(row.get("source"), location),
+            target=read_export_ref(row.get("target"), location),
         )
+
+    @property
+    def is_reexport(self) -> bool:
+        return isinstance(self.target, ReExportRef)
 
 
 @dataclass(frozen=True)

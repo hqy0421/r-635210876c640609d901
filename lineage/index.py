@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from intake.catalog import Bundle
+from lineage.export_chain import ExportChain
 from lineage.graph import ChunkGraph
 from lineage.origin import OriginReader
 
@@ -15,7 +16,7 @@ class BuildIndex:
         self.modules = defaultdict(set)
         self.owners = defaultdict(set)
         self.attributions = {}
-        reader = OriginReader(bundle)
+        reader = OriginReader(bundle, ExportChain(bundle))
         for chunk in bundle.manifest.chunks.values():
             result = reader.inspect(chunk)
             self.attributions[chunk.key] = result

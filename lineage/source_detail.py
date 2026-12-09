@@ -1,22 +1,33 @@
 from __future__ import annotations
 
 from intake.catalog import Bundle
+from intake.evidence import ReExportRef
 from intake.fields import DocumentError
+from lineage.export_chain import ExportChain
 from lineage.graph import ChunkGraph
 
 
 def holding_modules(bundle: Bundle, source):
+    chain = ExportChain(bundle)
     records = {}
     for module in bundle.evidence.modules.values():
         references = [
             item.revision for item in module.inputs
             if item.path == source.ref.path
         ]
-        exports = [
-            {"name": item.name, "revision": item.source.revision}
-            for item in sorted(module.exports.values(), key=lambda item: item.name)
-            if item.source.path == source.ref.path
-        ]
+        exports = []
+        for item in sorted(module.exports.values(), key=lambda export: export.name):
+            if isinstance(item.target, ReExportRef):
+                resolution = chain.resolve(module.key, item.name)
+                if resolution.terminal is None or \
+                        resolution.terminal.path != source.ref.path:
+                    continue
+                revision = resolution.terminal.revision
+            elif item.target.path == source.ref.path:
+                revision = item.target.revision
+            else:
+                continue
+            exports.append({"name": item.name, "revision": revision})
         if references or exports:
             records[module.key] = {
                 "module": module.key,

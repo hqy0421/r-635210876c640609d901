@@ -1,0 +1,12 @@
+{
+  "format": "origin/sources@1",
+  "build": "winter-facade",
+  "files": [
+    {
+      "path": "exhibit/labels.mjs",
+      "rev": "e6ed22675a6b5411eaf6ac4da9a5fc0855cd39113b150a06b58667e94d767094",
+      "owner": "visitor",
+      "release": "winter"
+    }
+  ]
+}

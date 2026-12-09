@@ -13,7 +13,8 @@
       "exports": [
         {
           "name": "welcome",
-          "source": {
+          "target": {
+            "kind": "source",
             "path": "exhibit/kiosk.mjs",
             "rev": "82db802b8f96e9f540a696319fecfcb0c3aa1315bd25e0b8f2a92b2b70c49aa9"
           }
@@ -31,7 +32,8 @@
       "exports": [
         {
           "name": "exhibitNames",
-          "source": {
+          "target": {
+            "kind": "source",
             "path": "exhibit/labels.mjs",
             "rev": "e6ed22675a6b5411eaf6ac4da9a5fc0855cd39113b150a06b58667e94d767094"
           }

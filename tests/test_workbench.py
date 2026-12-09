@@ -23,6 +23,8 @@ GUIDE = {"build": "winter-main", "entry": "guide"}
 ANNEX = {"build": "winter-annex", "entry": "map"}
 INCOMPLETE = {"build": "winter-incomplete", "entry": "map"}
 SPRING = {"build": "spring-kiosk", "entry": "kiosk"}
+FACADE_A = {"build": "winter-facade", "entry": "facade-a"}
+FACADE_B = {"build": "winter-facade", "entry": "facade-b"}
 
 
 class WorkbenchTests(unittest.TestCase):
@@ -218,6 +220,93 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(changed["oldChecksum"], changed["newChecksum"])
         self.assertEqual({credit["owner"] for credit in changed["sourceChanges"]}, {"venue", "visitor"})
         self.assertEqual(self.desk.editions.deliver("winter", 1).checksum, first["checksum"])
+
+    def test_facade_chain_resolves_to_terminal_source_revision(self):
+        trace = self.desk.trace("winter-facade", "facade-a")
+        self.assertFalse(trace["findings"])
+        facade = next(
+            chunk for chunk in trace["chunks"] if chunk["chunk"] == "facade-a"
+        )
+        export = facade["exports"][0]
+        # Two public renames still reach the defining labels source revision.
+        self.assertEqual(export["name"], "pavilionDirectory")
+        self.assertEqual(export["path"], "exhibit/labels.mjs")
+        self.assertEqual(
+            export["revision"],
+            "e6ed22675a6b5411eaf6ac4da9a5fc0855cd39113b150a06b58667e94d767094",
+        )
+        self.assertEqual(
+            [hop["name"] for hop in export["chain"]],
+            ["pavilionDirectory", "exhibitNameList", "exhibitNames"],
+        )
+        # The only credit is attributed to the defining module and its owner.
+        credits = [credit for chunk in trace["chunks"] for credit in chunk["credits"]]
+        terminal = {
+            (credit["module"], credit["path"]) for credit in credits
+        }
+        self.assertEqual(terminal, {("labels-module", "exhibit/labels.mjs")})
+        self.assertEqual(trace["owners"], ["visitor"])
+
+    def test_two_entries_keep_public_names_while_sharing_terminal_source(self):
+        state = self.replace(FACADE_A, FACADE_B)
+        self.assertTrue(state["plan"]["ready"])
+        shared = next(
+            member for member in state["plan"]["members"]
+            if member["path"] == "exhibit/labels.mjs"
+        )
+        self.assertEqual(shared["roots"], [FACADE_A, FACADE_B])
+        # Each entry still carries its own distinct public surface name.
+        for entry, name in (("facade-a", "pavilionDirectory"),
+                            ("facade-b", "hallDirectory")):
+            trace = self.desk.trace("winter-facade", entry)
+            surface = next(
+                export for chunk in trace["chunks"]
+                for export in chunk["exports"] if export["name"] == name
+            )
+            self.assertEqual(surface["path"], "exhibit/labels.mjs")
+        sealed = self.seal(state)
+        receipt = self.desk.editions.receipt("winter", sealed["edition"])
+        self.assertEqual(
+            {tuple(pick.values()) for pick in receipt["selection"]},
+            {("winter-facade", "facade-a"), ("winter-facade", "facade-b")},
+        )
+
+    def test_unlicensed_terminal_owner_blocks_facade_release(self):
+        def to_fabric(row):
+            row["files"][0]["owner"] = "fabric"
+        self.edit("winter-facade", "sources.json", to_fabric)
+        state = self.replace(FACADE_A)
+        self.assertIn("owner-outside-contract", self.findings(state))
+        with self.assertRaises(PlanRejected):
+            self.seal(state)
+        self.assertEqual(self.desk.history("winter")["editions"], [])
+
+    def test_broken_and_cyclic_reexport_chains_are_reported(self):
+        def break_chain(row):
+            row["modules"][2]["exports"][0]["target"]["name"] = "missing"
+        self.edit("winter-facade", "exports.json", break_chain)
+        state = self.replace(FACADE_A)
+        self.assertTrue(
+            {"reexport-export", "unresolved-export"}.issubset(self.findings(state))
+        )
+        with self.assertRaises(PlanRejected):
+            self.seal(state)
+
+        # Restore the pristine evidence before introducing a separate cycle.
+        shutil.copy(
+            ROOT / "samples" / "winter-facade" / "exports.json",
+            self.library / "winter-facade" / "exports.json",
+        )
+
+        def make_cycle(row):
+            row["modules"][1]["exports"][0]["target"] = {
+                "kind": "re-export",
+                "module": "facade-a-module",
+                "name": "pavilionDirectory",
+            }
+        self.edit("winter-facade", "exports.json", make_cycle)
+        state = self.replace(FACADE_A)
+        self.assertIn("export-cycle", self.findings(state))
 
     def test_router_preserves_gate_and_package_response(self):
         router = Router(self.desk)

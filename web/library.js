@@ -104,14 +104,22 @@ function routeTable(trace, actions) {
   );
 }
 
+function exportChain(item) {
+  const chain = item.chain ?? [{module: item.module, name: item.name}];
+  if (chain.length <= 1) return el("span", "直接导出", "muted");
+  const text = chain.map(hop => hop.module + "/" + hop.name).join(" → ");
+  return details(chain.length + " 次公开改名", code(text));
+}
+
 function exportTable(chunk) {
   return table(
-    ["模块", "导出", "指向源文件", "修订"],
+    ["模块", "公开名称", "指向源文件", "修订", "更名链"],
     chunk.exports.map(item => [
       code(item.module),
       code(item.name),
-      code(item.path),
-      item.revision.slice(0, 12),
+      item.path ? code(item.path) : "—",
+      item.revision ? item.revision.slice(0, 12) : "—",
+      exportChain(item),
     ]),
     "此块没有具名导出。",
   );

@@ -1,0 +1,67 @@
+{
+  "format": "origin/exports@1",
+  "build": "winter-facade",
+  "modules": [
+    {
+      "id": "labels-module",
+      "inputs": [
+        {
+          "path": "exhibit/labels.mjs",
+          "rev": "e6ed22675a6b5411eaf6ac4da9a5fc0855cd39113b150a06b58667e94d767094"
+        }
+      ],
+      "exports": [
+        {
+          "name": "exhibitNames",
+          "target": {
+            "kind": "source",
+            "path": "exhibit/labels.mjs",
+            "rev": "e6ed22675a6b5411eaf6ac4da9a5fc0855cd39113b150a06b58667e94d767094"
+          }
+        }
+      ]
+    },
+    {
+      "id": "labels-name-module",
+      "inputs": [],
+      "exports": [
+        {
+          "name": "exhibitNameList",
+          "target": {
+            "kind": "re-export",
+            "module": "labels-module",
+            "name": "exhibitNames"
+          }
+        }
+      ]
+    },
+    {
+      "id": "facade-a-module",
+      "inputs": [],
+      "exports": [
+        {
+          "name": "pavilionDirectory",
+          "target": {
+            "kind": "re-export",
+            "module": "labels-name-module",
+            "name": "exhibitNameList"
+          }
+        }
+      ]
+    },
+    {
+      "id": "facade-b-module",
+      "inputs": [],
+      "exports": [
+        {
+          "name": "hallDirectory",
+          "target": {
+            "kind": "re-export",
+            "module": "labels-name-module",
+            "name": "exhibitNameList"
+          }
+        }
+      ]
+    }
+  ]
+}

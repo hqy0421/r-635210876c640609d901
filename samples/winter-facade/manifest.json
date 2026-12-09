@@ -1,0 +1,62 @@
+{
+  "format": "origin/manifest@1",
+  "build": "winter-facade",
+  "release": "winter",
+  "title": "冬季展馆门面构建",
+  "chunks": [
+    {
+      "id": "labels",
+      "file": "exhibit/labels.mjs",
+      "sha256": "18563351e26d1f5bf7659a3c036b86229cc5a6abd1724c3b20a4f4f43d31330b",
+      "bytes": 149,
+      "modules": [
+        "labels-module"
+      ],
+      "needs": []
+    },
+    {
+      "id": "facade-a",
+      "file": "exhibit/facade-a.mjs",
+      "sha256": "ac0a3e62fe53a79e58b8ffe425cb4a944049a5dc41c37295e120f3075af1d075",
+      "bytes": 117,
+      "modules": [
+        "facade-a-module"
+      ],
+      "needs": [
+        "labels"
+      ]
+    },
+    {
+      "id": "facade-b",
+      "file": "exhibit/facade-b.mjs",
+      "sha256": "7e7bb0694ae3755f5009cba03b2770a091bcd78b0559d42d8821d5a7a20900b8",
+      "bytes": 113,
+      "modules": [
+        "facade-b-module"
+      ],
+      "needs": [
+        "labels"
+      ]
+    }
+  ],
+  "entries": [
+    {
+      "id": "facade-a",
+      "title": "馆名门面入口",
+      "chunk": "facade-a",
+      "module": "facade-a-module",
+      "surface": [
+        "pavilionDirectory"
+      ]
+    },
+    {
+      "id": "facade-b",
+      "title": "厅名门面入口",
+      "chunk": "facade-b",
+      "module": "facade-b-module",
+      "surface": [
+        "hallDirectory"
+      ]
+    }
+  ]
+}

@@ -13,7 +13,8 @@
       "exports": [
         {
           "name": "galleryMap",
-          "source": {
+          "target": {
+            "kind": "source",
             "path": "exhibit/annex/map.mjs",
             "rev": "451cf3e7c5492efc1a2cf17c9b9d7108614d383864ceaeac9879970a7538a7ac"
           }
@@ -31,7 +32,8 @@
       "exports": [
         {
           "name": "galleryColors",
-          "source": {
+          "target": {
+            "kind": "source",
             "path": "exhibit/palette.mjs",
             "rev": "6c620c0a49ead1aaa558bb4ef4a6daf1426c5cdef08f148ded9eaf68c2634fd0"
           }
@@ -49,7 +51,8 @@
       "exports": [
         {
           "name": "exhibitNames",
-          "source": {
+          "target": {
+            "kind": "source",
             "path": "exhibit/labels.mjs",
             "rev": "e6ed22675a6b5411eaf6ac4da9a5fc0855cd39113b150a06b58667e94d767094"
           }
